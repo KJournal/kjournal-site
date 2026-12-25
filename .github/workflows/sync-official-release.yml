@@ -1,0 +1,64 @@
+
+name: Sync Official Release
+
+on:
+  schedule:
+    - cron: '15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SRC_TOKEN: ${{ secrets.KJOURNAL_SYNC_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync Official & official-beta
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request, urllib.error
+
+          repo, tok = "KJournal/KJournal-Android", os.environ["SRC_TOKEN"]
+          hdr = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
+          api = lambda p: json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/{p}", headers=hdr)).read())
+          targets = {"official": pathlib.Path("dist"), "official-beta": pathlib.Path("dist/beta")}
+          changed = False
+
+          for r in api("releases?per_page=30"):
+              tag = (r.get("tag_name") or "").strip().lower()
+              if r.get("draft") or tag not in targets:
+                  continue
+              if tag == "official" and (r.get("prerelease") or r.get("target_commitish") != "main"):
+                  continue
+              apks = [a for a in r.get("assets", []) if a["name"].endswith(".apk")]
+              if len(apks) != 1:
+                  continue
+              sha = api(f"commits/{r['tag_name']}")["sha"]
+
+              d, a = targets[tag], apks[0]
+              d.mkdir(parents=True, exist_ok=True)
+              data = urllib.request.urlopen(urllib.request.Request(a["url"], headers={**hdr, "Accept": "application/octet-stream"})).read()
+              cur = d / a["name"]
+              if cur.exists() and hashlib.sha256(cur.read_bytes()).digest() == hashlib.sha256(data).digest():
+                  continue
+              for old in d.glob("*.apk"):
+                  old.unlink()
+              cur.write_bytes(data)
+              changed = True
+
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"changed={str(changed).lower()}\n")
+          PY
+        id: s
+      - if: steps.s.outputs.changed == 'true'
+        run: |
+          git config user.name "Exaque"
+          git config user.email "suhyock03@gmail.com"
+          git add dist/
+          git commit -m "release: sync Official"
+          git push origin main
+          gh workflow run deploy.yml --ref main
