@@ -18,7 +18,7 @@
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    margin: 0; background: var(--bg); color: var(--fg); overflow-x: hidden;
+    margin: 0; background: var(--bg); color: var(--fg); overflow: hidden;
     font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -88,19 +88,6 @@
   .panel { margin-top: 0; }
   .panel .cta { margin-top: 1.6rem; }
   .note { color: var(--muted); font-size: .82rem; margin: 1.1rem auto 0; max-width: 30rem; }
-  .slot {
-    margin: 1.5rem auto 0; max-width: 360px; padding: .85rem .9rem .9rem;
-    border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.03);
-  }
-  .slot-head { display: flex; align-items: center; justify-content: center; gap: .5rem; }
-  .slot-badge {
-    font-size: .62rem; font-weight: 800; letter-spacing: .08em; line-height: 1;
-    padding: .22rem .45rem; border-radius: 6px; color: #07080c; background: var(--accent-2);
-  }
-  .slot-title { font-weight: 800; font-size: .95rem; }
-  .slot-desc { color: var(--muted); font-size: .78rem; margin: .35rem 0 .75rem; }
-  .slot .btn { width: 100%; min-width: 0; }
-  .slot-note { color: var(--muted-2); font-size: .72rem; margin: .65rem 0 0; }
 </style>
 </head>
 <body>
@@ -127,17 +114,6 @@
         <a class="btn ghost __ALPHA_HIDDEN__" href="__ALPHA_APK__">
           <span class="txt">알파 다운로드<small>알파 · __ALPHA_VERSION_NAME__ · __ALPHA_SIZE__ MB · __ALPHA_DATE__</small></span>
         </a>
-      </div>
-      <div class="slot __BETA60_HIDDEN__">
-        <div class="slot-head">
-          <span class="slot-badge">BETA</span>
-          <span class="slot-title">KJournal 6.0 베타</span>
-        </div>
-        <p class="slot-desc">원본 Journal 18.2 기반 · 실기기 테스트 전</p>
-        <a class="btn ghost" href="__BETA60_APK__">
-          <span class="txt">6.0 베타 다운로드<small>6.0 베타 · __BETA60_VERSION_NAME__ (__BETA60_VERSION_CODE__) · __BETA60_SIZE__ MB · __BETA60_DATE__</small></span>
-        </a>
-        <p class="slot-note">5.8 위에 덮어 설치됩니다 · 되돌리려면 삭제 후 재설치</p>
       </div>
       <p class="meta">Android 9 (API 28) 이상 · <a href="https://github.com/KJournal" target="_blank" rel="noopener">GitHub</a></p>
     </section>
