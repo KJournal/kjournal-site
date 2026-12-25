@@ -2,7 +2,7 @@
 """site/ 템플릿 + dist/ APK·IPA 로 GitHub Pages 배포용 public/ 을 조립한다.
 
     public/index.html                 다운로드 페이지 (Android / iOS 탭)
-    public/<apk 파일명>                APK
+    public/<apk 파일명>                APK (정식·배타·알파·6.0 베타)
     public/apk/<apk 파일명>            APK (OTA 다운로드 경로)
     public/ios/<ipa 파일명>            iOS IPA (서명 없음)
     public/ota/version.json           OTA 업데이트 정보
@@ -12,6 +12,7 @@
 
 사용:
     python3 scripts/site/build-site.py [--apk dist/KJournal-5-PB6.apk] [--version "5 PB6"]
+                                       [--beta60-apk dist/beta60/KJournal-6.0.apk]
                                        [--ios-ipa dist/ios/KJournal-5.0-PB1-ios.ipa]
                                        [--repo-url https://kjournal.github.io/kjournal-site/fdroid/repo]
                                        [--site-url https://kjournal.github.io/kjournal-site]
@@ -92,14 +93,17 @@ PKG = 'com.jiwxn3.KJournal'
 METADATA_STABLE = FDROID_DIR / 'metadata' / PKG
 METADATA_BETA = FDROID_DIR / 'metadata-beta' / PKG
 METADATA_ALPHA = FDROID_DIR / 'metadata-alpha' / PKG
+METADATA_BETA60 = FDROID_DIR / 'metadata-beta60' / PKG
 
 
 def _metadata_dir(channel):
-    """채널별 changelog 메타데이터 폴더. 정식=`metadata`(F-Droid 게시본), 배타=`metadata-beta`, 알파=`metadata-alpha`."""
+    """채널별 changelog 메타데이터 폴더. 정식=`metadata`(F-Droid 게시본), 배타=`metadata-beta`, 알파=`metadata-alpha`, 6.0 베타=`metadata-beta60`."""
     if channel == 'beta':
         return METADATA_BETA
     if channel == 'alpha':
         return METADATA_ALPHA
+    if channel == 'beta60':
+        return METADATA_BETA60
     return METADATA_STABLE
 
 
@@ -297,8 +301,10 @@ def _default_channels():
     - 정식(메인): `dist/*.apk` 중 versionCode 최고
     - 배타: `dist/beta/*.apk` 중 versionCode 최고 (없으면 배타 버튼 숨김)
     - 알파: `dist/alpha/*.apk` 중 versionCode 최고 (없으면 알파 버튼 숨김)
+    - 6.0 베타: `dist/beta60/*.apk` 중 versionCode 최고 (없으면 6.0 베타 칸 숨김)
     """
-    return (_newest_apk(DIST), _newest_apk(DIST / 'beta'), _newest_apk(DIST / 'alpha'))
+    return (_newest_apk(DIST), _newest_apk(DIST / 'beta'), _newest_apk(DIST / 'alpha'),
+            _newest_apk(DIST / 'beta60'))
 
 
 def _newest_ipa(folder=IOS_DIR):
@@ -318,6 +324,9 @@ def main():
     ap.add_argument('--beta-version', default=None, help='배타 표시 버전 라벨 (기본: APK 파일명 기반)')
     ap.add_argument('--alpha-apk', default=None, help='알파(alpha) 다운로드 APK')
     ap.add_argument('--alpha-version', default=None, help='알파 표시 버전 라벨 (기본: APK 파일명 기반)')
+    ap.add_argument('--beta60-apk', default=None,
+                    help='6.0 베타 다운로드 APK (기본: dist/beta60/*.apk 최신, 없으면 6.0 베타 칸 숨김)')
+    ap.add_argument('--beta60-version', default=None, help='6.0 베타 표시 버전 라벨 (기본: APK 파일명 기반)')
     ap.add_argument('--ios-ipa', default=None,
                     help='iOS 다운로드 IPA (기본: dist/ios/*.ipa 최신, 없으면 iOS 탭 숨김)')
     ap.add_argument('--ios-version', default=None,
@@ -332,10 +341,12 @@ def main():
         apk = pathlib.Path(explicit_main)
         beta = pathlib.Path(args.beta_apk) if args.beta_apk else None
         alpha = pathlib.Path(args.alpha_apk) if args.alpha_apk else None
+        beta60 = pathlib.Path(args.beta60_apk) if args.beta60_apk else None
     else:
-        apk, default_beta, default_alpha = _default_channels()
+        apk, default_beta, default_alpha, default_beta60 = _default_channels()
         beta = pathlib.Path(args.beta_apk) if args.beta_apk else default_beta
         alpha = pathlib.Path(args.alpha_apk) if args.alpha_apk else default_alpha
+        beta60 = pathlib.Path(args.beta60_apk) if args.beta60_apk else default_beta60
 
     if apk is None:
         print('dist/ 에 APK 가 없습니다.', file=sys.stderr)
@@ -356,6 +367,11 @@ def main():
         alpha = None
     if beta is not None and alpha is not None and beta.resolve() == alpha.resolve():
         alpha = None
+    if beta60 is not None and not beta60.is_file():
+        print(f'6.0 베타 APK 를 찾을 수 없습니다: {beta60}', file=sys.stderr)
+        return 1
+    if beta60 is not None and beta60.resolve() in {p.resolve() for p in (apk, beta, alpha) if p is not None}:
+        beta60 = None
 
     ios = pathlib.Path(args.ios_ipa) if args.ios_ipa else _newest_ipa()
     if ios is not None and not ios.is_file():
@@ -393,6 +409,14 @@ def main():
     else:
         ainfo, aversion, adigest, asize_mb = {}, '', '', ''
 
+    if beta60 is not None:
+        b60info = parse_apk(beta60)
+        b60version = args.beta60_version or beta60.stem.replace('KJournal-', '')
+        b60digest = sha256(beta60)
+        b60size_mb = f'{beta60.stat().st_size / (1024 * 1024):.1f}'
+    else:
+        b60info, b60version, b60digest, b60size_mb = {}, '', '', ''
+
     if PUBLIC.exists():
         shutil.rmtree(PUBLIC)
     PUBLIC.mkdir(parents=True)
@@ -415,6 +439,13 @@ def main():
         adst = PUBLIC / 'apk' / alpha.name
         if not adst.exists():
             shutil.copy2(alpha, adst)
+
+    if beta60 is not None:
+        if not (PUBLIC / beta60.name).exists():
+            shutil.copy2(beta60, PUBLIC / beta60.name)
+        b60dst = PUBLIC / 'apk' / beta60.name
+        if not b60dst.exists():
+            shutil.copy2(beta60, b60dst)
 
     if ios is not None:
         (PUBLIC / 'ios').mkdir(parents=True, exist_ok=True)
@@ -453,6 +484,12 @@ def main():
     else:
         alpha_changelog_html = ''
         alpha_date = ''
+    if beta60 is not None:
+        beta60_changelog_html = render_changelog(changelog_for(beta60, b60info.get('versionCode'), 'beta60'))
+        beta60_date = changelog_date_for(b60info.get('versionCode'), 'beta60')
+    else:
+        beta60_changelog_html = ''
+        beta60_date = ''
     html_out = (template
             # PB(공개 배타) 빌드는 '정식'으로 표기하지 않는다. 정식 릴리즈(5.0 등)만 '정식'.
             .replace('__CHANNEL__', '배타' if 'PB' in (info.get('versionName') or '') else '정식')
@@ -481,6 +518,15 @@ def main():
             .replace('__ALPHA_SHA256__', adigest)
             .replace('__ALPHA_CHANGELOG__', alpha_changelog_html)
             .replace('__ALPHA_HIDDEN__', '' if alpha is not None else 'hidden')
+            .replace('__BETA60_DATE__', beta60_date or '-')
+            .replace('__BETA60_VERSION__', b60version)
+            .replace('__BETA60_VERSION_NAME__', b60info.get('versionName') or '-')
+            .replace('__BETA60_VERSION_CODE__', b60info.get('versionCode') or '-')
+            .replace('__BETA60_APK__', beta60.name if beta60 is not None else '')
+            .replace('__BETA60_SIZE__', b60size_mb)
+            .replace('__BETA60_SHA256__', b60digest)
+            .replace('__BETA60_CHANGELOG__', beta60_changelog_html)
+            .replace('__BETA60_HIDDEN__', '' if beta60 is not None else 'hidden')
             .replace('__MAIN_HIDDEN__', '' if stable_official else 'hidden')
             # iOS 탭 (dist/ios/*.ipa 가 없으면 탭 숨김)
             .replace('__IOS_HIDDEN__', '' if ios is not None else 'hidden')
@@ -540,6 +586,8 @@ def main():
     print(f'  APK        : {apk.name} ({size_mb} MB)')
     if ios is not None:
         print(f'  iOS IPA    : ios/{ios.name} ({ios_size_mb} MB) — 버전 {ios_version} / {ios_date}')
+    if beta60 is not None:
+        print(f'  6.0 베타   : {beta60.name} ({b60size_mb} MB) — 버전 {b60version} (versionCode {b60info.get("versionCode")})')
     print(f'  버전       : {version} (versionCode {info.get("versionCode")})')
     print(f'  SHA256     : {digest}')
     print(f'  사이트     : {args.site_url.rstrip("/")}')
