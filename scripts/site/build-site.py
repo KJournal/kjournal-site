@@ -485,6 +485,7 @@ def main():
             # iOS 탭 (dist/ios/*.ipa 가 없으면 탭 숨김)
             .replace('__IOS_HIDDEN__', '' if ios is not None else 'hidden')
             .replace('__IOS_IPA__', ('ios/' + ios.name) if ios is not None else '')
+            .replace('__IOS_IPA_FILE__', ios.name if ios is not None else '')
             .replace('__IOS_VERSION__', ios_version)
             .replace('__IOS_VERSION_NAME__', ios_info.get('versionName') or '-')
             .replace('__IOS_VERSION_CODE__', ios_info.get('versionCode') or '-')
