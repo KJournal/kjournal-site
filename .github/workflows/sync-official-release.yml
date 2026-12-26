@@ -1,4 +1,3 @@
-
 name: Sync Official Release
 
 on:
@@ -18,22 +17,22 @@ jobs:
       SRC_TOKEN: ${{ secrets.KJOURNAL_SYNC_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - name: Sync Official & official-beta
+      - name: Sync Official & Official-beta
         run: |
           python3 - <<'PY'
-          import hashlib, json, os, pathlib, urllib.request, urllib.error
+          import hashlib, json, os, pathlib, urllib.request
 
           repo, tok = "KJournal/KJournal-Android", os.environ["SRC_TOKEN"]
           hdr = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json"}
           api = lambda p: json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{repo}/{p}", headers=hdr)).read())
-          targets = {"official": pathlib.Path("dist"), "official-beta": pathlib.Path("dist/beta")}
+          targets = {"Official": pathlib.Path("dist"), "Official-beta": pathlib.Path("dist/beta")}
           changed = False
 
           for r in api("releases?per_page=30"):
-              tag = (r.get("tag_name") or "").strip().lower()
+              tag = (r.get("tag_name") or "").strip()
               if r.get("draft") or tag not in targets:
                   continue
-              if tag == "official" and (r.get("prerelease") or r.get("target_commitish") != "main"):
+              if tag == "Official" and (r.get("prerelease") or r.get("target_commitish") != "main"):
                   continue
               apks = [a for a in r.get("assets", []) if a["name"].endswith(".apk")]
               if len(apks) != 1:
